@@ -11,40 +11,101 @@ app.use(session({
 }));
 
 let logs = [];
-
-let patients = [
-  { name: "Sr João", meds: [] },
-  { name: "Dona Maria", meds: [] }
-];
+let patients = [];
 
 const users = [
   { email: "enf@clinica.com", password: "123", name: "Maria", role: "ENFERMEIRA" },
   { email: "cuidador@clinica.com", password: "123", name: "João", role: "CUIDADOR" }
 ];
 
+// 🔥 LAYOUT GLOBAL
+function layout(title, content, user) {
+  return `
+  <html>
+  <head>
+  <title>${title}</title>
+
+  <style>
+  body { margin:0; font-family: Arial; background:#f5f6fa; }
+
+  .sidebar {
+    width:220px;
+    height:100vh;
+    background:#2f3640;
+    color:white;
+    position:fixed;
+    padding:20px;
+  }
+
+  .sidebar a {
+    display:block;
+    color:white;
+    text-decoration:none;
+    margin:10px 0;
+    padding:10px;
+    border-radius:6px;
+  }
+
+  .sidebar a:hover { background:#353b48; }
+
+  .main {
+    margin-left:240px;
+    padding:20px;
+  }
+
+  .card {
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    margin-bottom:20px;
+  }
+
+  input, select, textarea, button {
+    width:100%;
+    margin-top:10px;
+    padding:10px;
+    border-radius:6px;
+    border:1px solid #ccc;
+  }
+
+  button {
+    background:#0984e3;
+    color:white;
+    border:none;
+  }
+
+  </style>
+  </head>
+
+  <body>
+
+  <div class="sidebar">
+    <h2>SeniorTrack</h2>
+    <a href="/dashboard">📝 Novo Registro</a>
+    <a href="/patients">👥 Pacientes</a>
+    <a href="/add-patient">➕ Novo Paciente</a>
+    <a href="/history">📋 Histórico</a>
+    <a href="/logout">🚪 Sair</a>
+  </div>
+
+  <div class="main">
+    ${content}
+  </div>
+
+  </body>
+  </html>
+  `;
+}
+
 // LOGIN
 app.get("/", (req, res) => {
   res.send(`
-  <html>
-  <head>
-    <style>
-      body { font-family: Arial; background:#f5f6fa; }
-      .box { width:300px; margin:120px auto; background:white; padding:20px; border-radius:10px; }
-      input, button { width:100%; padding:10px; margin-top:10px; }
-      button { background:#0984e3; color:white; border:none; }
-    </style>
-  </head>
-  <body>
-    <div class="box">
-      <h2>SeniorTrack</h2>
-      <form method="POST" action="/login">
-        <input name="email" placeholder="Email">
-        <input name="password" type="password" placeholder="Senha">
-        <button>Entrar</button>
-      </form>
-    </div>
-  </body>
-  </html>
+    <h2>Login</h2>
+    <form method="POST" action="/login">
+      <input name="email" placeholder="Email">
+      <input name="password" type="password" placeholder="Senha">
+      <button>Entrar</button>
+    </form>
   `);
 });
 
@@ -56,197 +117,130 @@ app.post("/login", (req, res) => {
   res.redirect("/dashboard");
 });
 
-// DASHBOARD (MODELO 2)
+// NOVO REGISTRO
 app.get("/dashboard", (req, res) => {
   const u = req.session.user;
   if (!u) return res.redirect("/");
 
-  res.send(`
-<html>
-<head>
-<title>SeniorTrack</title>
+  const content = `
+    <div class="card">
+      <h2>Novo Registro</h2>
 
-<style>
-body {
-  margin:0;
-  font-family: Arial;
-  background:#f5f6fa;
-}
+      <form method="POST" action="/log">
+        <select name="patient">
+          ${patients.map(p => `<option>${p.name}</option>`).join("")}
+        </select>
 
-.sidebar {
-  width:220px;
-  height:100vh;
-  background:#2f3640;
-  color:white;
-  position:fixed;
-  padding:20px;
-}
+        <select name="type">
+          <option>ALIMENTAÇÃO</option>
+          <option>MEDICAÇÃO</option>
+          <option>INTERCORRÊNCIA</option>
+        </select>
 
-.sidebar h2 {
-  margin-bottom:30px;
-}
+        <textarea name="obs" placeholder="Observação"></textarea>
 
-.sidebar a {
-  display:block;
-  color:white;
-  text-decoration:none;
-  margin:10px 0;
-  padding:10px;
-  border-radius:6px;
-}
+        <button>Salvar</button>
+      </form>
+    </div>
+  `;
 
-.sidebar a:hover {
-  background:#353b48;
-}
+  res.send(layout("Novo Registro", content, u));
+});
 
-.main {
-  margin-left:240px;
-  padding:20px;
-}
+// PACIENTES + BUSCA
+app.get("/patients", (req, res) => {
+  const u = req.session.user;
+  const search = req.query.search || "";
 
-.header {
-  background:white;
-  padding:15px;
-  border-radius:10px;
-  margin-bottom:20px;
-}
+  const filtered = patients.filter(p =>
+    p.name.toLowerCase().includes(search.toLowerCase())
+  );
 
-.card {
-  background:white;
-  padding:20px;
-  border-radius:10px;
-}
+  const content = `
+    <div class="card">
+      <h2>Pacientes</h2>
 
-select, textarea, button {
-  width:100%;
-  margin-top:10px;
-  padding:10px;
-  border-radius:6px;
-  border:1px solid #ccc;
-}
+      <form method="GET">
+        <input name="search" placeholder="Buscar paciente..." value="${search}">
+      </form>
 
-button {
-  background:#0984e3;
-  color:white;
-  border:none;
-}
-</style>
+      ${filtered.map(p => `
+        <p><b>${p.name}</b> - Quarto: ${p.room || "-"}</p>
+      `).join("")}
+    </div>
+  `;
 
-</head>
+  res.send(layout("Pacientes", content, u));
+});
 
-<body>
+// NOVO PACIENTE COMPLETO
+app.get("/add-patient", (req, res) => {
+  const u = req.session.user;
 
-<div class="sidebar">
-  <h2>SeniorTrack</h2>
-  <a href="/dashboard">🏠 Dashboard</a>
-  <a href="/patients">👥 Pacientes</a>
-  <a href="/add-patient">➕ Novo Paciente</a>
-  <a href="/history">📋 Histórico</a>
-  <a href="/logout">🚪 Sair</a>
-</div>
+  const content = `
+    <div class="card">
+      <h2>Novo Paciente</h2>
 
-<div class="main">
+      <form method="POST">
 
-  <div class="header">
-    ${u.name} (${u.role})
-  </div>
+        <input name="name" placeholder="Nome completo">
+        <input name="room" placeholder="Quarto/Leito">
+        <input name="cpf" placeholder="CPF">
+        <input name="rg" placeholder="RG">
 
-  <div class="card">
-    <h3>Novo Registro</h3>
+        <input name="responsavel" placeholder="Responsável">
+        <input name="tel1" placeholder="Telefone 1">
+        <input name="tel2" placeholder="Telefone 2">
+        <input name="endereco" placeholder="Endereço do responsável">
 
-    <form method="POST" action="/log">
+        <textarea name="diagnostico" placeholder="Diagnóstico inicial"></textarea>
 
-      <select name="patient">
-        ${patients.map(p => `<option>${p.name}</option>`).join("")}
-      </select>
+        <textarea name="medicacoes" placeholder="Medicações prescritas"></textarea>
+        <input name="crm" placeholder="CRM do médico">
 
-      <select name="type" onchange="show(this.value)">
-        <option value="">Tipo</option>
-        <option value="ALIMENTAÇÃO">Alimentação</option>
-        <option value="MEDICAÇÃO">Medicação</option>
-        <option value="INTERCORRÊNCIA">Intercorrência</option>
-      </select>
+        <button>Salvar</button>
+      </form>
+    </div>
+  `;
 
-      <div id="med" style="display:none;">
-        <textarea name="obsMed" placeholder="Obs medicação"></textarea>
-      </div>
+  res.send(layout("Novo Paciente", content, u));
+});
 
-      <div id="ali" style="display:none;">
-        <textarea name="obsAli" placeholder="Obs alimentação"></textarea>
-      </div>
+app.post("/add-patient", (req, res) => {
+  patients.push(req.body);
+  res.redirect("/patients");
+});
 
-      <div id="int" style="display:none;">
-        <textarea name="obsInt" placeholder="Obs intercorrência"></textarea>
-      </div>
+// HISTÓRICO COM BUSCA
+app.get("/history", (req, res) => {
+  const u = req.session.user;
+  const search = req.query.search || "";
 
-      <button>Salvar</button>
-    </form>
-  </div>
+  const filtered = logs.filter(l =>
+    l.patient.toLowerCase().includes(search.toLowerCase())
+  );
 
-</div>
+  const content = `
+    <div class="card">
+      <h2>Histórico</h2>
 
-<script>
-function show(t){
-  document.getElementById("med").style.display = t==="MEDICAÇÃO"?"block":"none";
-  document.getElementById("ali").style.display = t==="ALIMENTAÇÃO"?"block":"none";
-  document.getElementById("int").style.display = t==="INTERCORRÊNCIA"?"block":"none";
-}
-</script>
+      <form method="GET">
+        <input name="search" placeholder="Buscar paciente..." value="${search}">
+      </form>
 
-</body>
-</html>
-  `);
+      ${filtered.map(l => `
+        <p>${l.patient} - ${l.type} - ${l.obs || ""}</p>
+      `).join("")}
+    </div>
+  `;
+
+  res.send(layout("Histórico", content, u));
 });
 
 // SALVAR LOG
 app.post("/log", (req, res) => {
-  const u = req.session.user;
-
-  logs.push({
-    patient: req.body.patient,
-    user: u.name,
-    type: req.body.type,
-    obsMed: req.body.obsMed,
-    obsAli: req.body.obsAli,
-    obsInt: req.body.obsInt,
-    date: new Date()
-  });
-
+  logs.push(req.body);
   res.redirect("/dashboard");
-});
-
-// NOVO PACIENTE
-app.get("/add-patient", (req, res) => {
-  res.send(`
-    <h2>Novo Paciente</h2>
-    <form method="POST">
-      <input name="name" placeholder="Nome do paciente">
-      <button>Salvar</button>
-    </form>
-  `);
-});
-
-app.post("/add-patient", (req, res) => {
-  patients.push({ name: req.body.name, meds: [] });
-  res.redirect("/patients");
-});
-
-// PACIENTES
-app.get("/patients", (req, res) => {
-  res.send(`
-    <h2>Pacientes</h2>
-    <a href="/dashboard">Voltar</a><br><br>
-    ${patients.map(p => `<p>${p.name}</p>`).join("")}
-  `);
-});
-
-// HISTÓRICO
-app.get("/history", (req, res) => {
-  res.send(`
-    <h2>Histórico</h2>
-    <a href="/dashboard">Voltar</a><br><br>
-    ${logs.map(l => `<p>${l.patient} - ${l.type}</p>`).join("")}
-  `);
 });
 
 // LOGOUT
@@ -256,4 +250,4 @@ app.get("/logout", (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log("SeniorTrack rodando 🚀"));
+app.listen(PORT);
