@@ -74,6 +74,11 @@ function layout(title, content, user) {
     border:none;
   }
 
+  a.link {
+    text-decoration:none;
+    color:#0984e3;
+  }
+
   </style>
   </head>
 
@@ -97,16 +102,51 @@ function layout(title, content, user) {
   `;
 }
 
-// LOGIN
+// LOGIN BONITO
 app.get("/", (req, res) => {
   res.send(`
-    <h2>Login</h2>
-    <form method="POST" action="/login">
-      <input name="email" placeholder="Email">
-      <input name="password" type="password" placeholder="Senha">
-      <button>Entrar</button>
-    </form>
-  `);
+<html>
+<head>
+<style>
+body {
+  font-family: Arial;
+  background: linear-gradient(135deg, #0984e3, #6c5ce7);
+  margin:0;
+  height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.box {
+  background:white;
+  padding:30px;
+  border-radius:12px;
+  width:300px;
+}
+input, button {
+  width:100%;
+  padding:10px;
+  margin-top:10px;
+}
+button {
+  background:#0984e3;
+  color:white;
+  border:none;
+}
+</style>
+</head>
+<body>
+<div class="box">
+<h2>SeniorTrack</h2>
+<form method="POST" action="/login">
+<input name="email" placeholder="Email">
+<input name="password" type="password" placeholder="Senha">
+<button>Entrar</button>
+</form>
+</div>
+</body>
+</html>
+`);
 });
 
 app.post("/login", (req, res) => {
@@ -147,7 +187,7 @@ app.get("/dashboard", (req, res) => {
   res.send(layout("Novo Registro", content, u));
 });
 
-// PACIENTES + BUSCA
+// PACIENTES (COM CLIQUE)
 app.get("/patients", (req, res) => {
   const u = req.session.user;
   const search = req.query.search || "";
@@ -165,12 +205,46 @@ app.get("/patients", (req, res) => {
       </form>
 
       ${filtered.map(p => `
-        <p><b>${p.name}</b> - Quarto: ${p.room || "-"}</p>
+        <p>
+          <a class="link" href="/patient/${encodeURIComponent(p.name)}">
+            <b>${p.name}</b>
+          </a>
+        </p>
       `).join("")}
     </div>
   `;
 
   res.send(layout("Pacientes", content, u));
+});
+
+// FICHA DO PACIENTE
+app.get("/patient/:name", (req, res) => {
+  const u = req.session.user;
+  const name = decodeURIComponent(req.params.name);
+
+  const p = patients.find(p => p.name === name);
+  if (!p) return res.send("Paciente não encontrado");
+
+  const content = `
+    <div class="card">
+      <h2>${p.name}</h2>
+
+      <p><b>Quarto:</b> ${p.room || "-"}</p>
+      <p><b>CPF:</b> ${p.cpf || "-"}</p>
+      <p><b>RG:</b> ${p.rg || "-"}</p>
+
+      <p><b>Responsável:</b> ${p.responsavel || "-"}</p>
+      <p><b>Telefone 1:</b> ${p.tel1 || "-"}</p>
+      <p><b>Telefone 2:</b> ${p.tel2 || "-"}</p>
+      <p><b>Endereço:</b> ${p.endereco || "-"}</p>
+
+      <p><b>Diagnóstico:</b> ${p.diagnostico || "-"}</p>
+      <p><b>Medicações:</b> ${p.medicacoes || "-"}</p>
+      <p><b>CRM:</b> ${p.crm || "-"}</p>
+    </div>
+  `;
+
+  res.send(layout("Paciente", content, u));
 });
 
 // NOVO PACIENTE COMPLETO
@@ -182,7 +256,6 @@ app.get("/add-patient", (req, res) => {
       <h2>Novo Paciente</h2>
 
       <form method="POST">
-
         <input name="name" placeholder="Nome completo">
         <input name="room" placeholder="Quarto/Leito">
         <input name="cpf" placeholder="CPF">
@@ -194,8 +267,7 @@ app.get("/add-patient", (req, res) => {
         <input name="endereco" placeholder="Endereço do responsável">
 
         <textarea name="diagnostico" placeholder="Diagnóstico inicial"></textarea>
-
-        <textarea name="medicacoes" placeholder="Medicações prescritas"></textarea>
+        <textarea name="medicacoes" placeholder="Medicações"></textarea>
         <input name="crm" placeholder="CRM do médico">
 
         <button>Salvar</button>
@@ -211,13 +283,13 @@ app.post("/add-patient", (req, res) => {
   res.redirect("/patients");
 });
 
-// HISTÓRICO COM BUSCA
+// HISTÓRICO COM BUSCA FUNCIONAL
 app.get("/history", (req, res) => {
   const u = req.session.user;
   const search = req.query.search || "";
 
   const filtered = logs.filter(l =>
-    l.patient.toLowerCase().includes(search.toLowerCase())
+    l.patient && l.patient.toLowerCase().includes(search.toLowerCase())
   );
 
   const content = `
@@ -229,7 +301,7 @@ app.get("/history", (req, res) => {
       </form>
 
       ${filtered.map(l => `
-        <p>${l.patient} - ${l.type} - ${l.obs || ""}</p>
+        <p><b>${l.patient}</b> - ${l.type} <br>${l.obs || ""}</p>
       `).join("")}
     </div>
   `;
@@ -250,4 +322,4 @@ app.get("/logout", (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT);
+app.listen(PORT, () => console.log("Servidor rodando 🚀"));
